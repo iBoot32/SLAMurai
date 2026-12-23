@@ -187,8 +187,8 @@ global_costmap:
         max_obstacle_height: 2.0
         clearing: True
         marking: True
-        obstacle_max_range: 11.5
-        raytrace_max_range: 11.5
+        obstacle_range: 5.0
+        raytrace_range: 5.5
 
   global_costmap_client:
     ros__parameters:
