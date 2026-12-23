@@ -167,6 +167,7 @@ global_costmap:
   global_costmap:
     ros__parameters:
       use_sim_time: False
+      track_unknown_space: true   # keep unscanned map cells unknown (navfn crosses them only at high cost)
       robot_radius: 0.185
       update_frequency: 2.0
       publish_frequency: 1.0
