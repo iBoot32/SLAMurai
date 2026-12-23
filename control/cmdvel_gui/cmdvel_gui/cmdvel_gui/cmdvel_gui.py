@@ -32,7 +32,7 @@ class CmdVelGUI(Node):
         super().__init__('cmdvel_gui')
         self.declare_parameter('topic', '/cmd_vel')
         self.declare_parameter('feedback_topic', '/cmd_vel_safe')
-        self.declare_parameter('max_linear', 0.21)
+        self.declare_parameter('max_linear', 0.4)
         self.declare_parameter('max_angular', 0.5)
         self.declare_parameter('camera_topic', '/camera/color/image_raw/compressed')
         self.declare_parameter('camera_width', 320)

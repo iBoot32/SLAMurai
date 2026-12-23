@@ -697,6 +697,12 @@ namespace sl {
         sl_result setMotorSpeed(sl_u16 speed = DEFAULT_MOTOR_SPEED)
         {
             Result<nullptr_t> ans = SL_RESULT_OK;
+            // A1 has no motor command: its USB adapter switches the motor with DTR (set = stop)
+            if (_isSupportingMotorCtrl == MotorCtrlSupportNone) {
+                ISerialPortChannel* serial = dynamic_cast<ISerialPortChannel*>(_channel);
+                if (serial) serial->setDTR(speed == 0);
+                return SL_RESULT_OK;
+            }
             
             if(speed == DEFAULT_MOTOR_SPEED){
                 sl_lidar_response_desired_rot_speed_t desired_speed;

@@ -1,17 +1,45 @@
+# DRAFT, not on the robot. Replaces autonav/nav/config/ekf.yaml after the commissioning gates in PLAN.md pass.
+# Rules (lessons learned): fuse primary sources, no repeated data, one rate per independent sensor, gate the source that is known to fail.
 ekf_filter_node:
   ros__parameters:
-    frequency: 40.0
+    frequency: 40.0          # unchanged
     odom_frame: odom
     world_frame: odom
     base_link_frame: base_footprint
     two_d_mode: true
     publish_tf: true
 
+    # Wheels: primary = commanded step rate. Velocity only (the x, y, yaw in /odometry/raw are integrals of it).
     odom0: /odometry/raw
-    odom0_config: [true,  true,  false,    # x y z
-                   false, false, true,     # roll pitch yaw
-                   false, false, false,    # vx vy vz
-                   false, false, false,    # vroll vpitch vyaw
-                   false, false, false]    # ax ay az
-    odom0_differential: false
-    odom0_queue_size: 10
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,     # vx vy
+                   false, false, true,      # vyaw
+                   false, false, false]
+    # Wheels are the source that fails (slip). Reject a wheel twist outside chi2(3 dof, 99 %) = 11.34 -> sqrt = 3.37 sigma.
+    # Verified in robot_localization dashing-devel: key read in ros_filter.cpp, test is squared Mahalanobis >= threshold^2 (filter_base.cpp).
+    odom0_twist_rejection_threshold: 3.37
+
+    # rf2o, patched to publish its primary output: body twist vx, vy, vyaw per scan, with its own covariance (cov_odo / dt^2).
+    # Not gated: its covariance grows by itself when the scan geometry is poor.
+    odom1: /odom_rf2o
+    odom1_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,     # vx vy
+                   false, false, true,      # vyaw
+                   false, false, false]
+
+    # IMU DISABLED (no camera attached, user 2026-12-06). Uncomment with the madgwick node in fusion_nodes_launch.py to re-enable.
+    # RealSense IMU through imu_filter_madgwick (use_mag false): primary = angular rate and specific force.
+    # Madgwick estimates roll/pitch and subtracts gravity. Its orientation is NOT fused (yaw drifts, no mag).
+    # Accel bridges the ~140 ms between LiDAR scans: it sees a slip start at 200 Hz, rf2o corrects the velocity every scan.
+    # imu0: /imu_madgwick
+    # imu0_config: [false, false, false,
+    #               false, false, false,
+    #               false, false, false,
+    #               false, false, true,       # vyaw
+    #               true,  true,  false]      # ax ay
+    # imu0_remove_gravitational_acceleration: false   # madgwick already removes it (remove_gravity_vector true)
+
+    # vx, vy = (0.4 m/s^2)^2 * 0.025 s = 4e-3 (acceleration bound at 40 Hz). Others: robot_localization defaults.
+    process_noise_covariance: [0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.004, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.004, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.015]

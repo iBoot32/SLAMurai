@@ -1,0 +1,6 @@
+data/
+drive_logs/
+__pycache__/
+*.bak*
+*.log
+*.out

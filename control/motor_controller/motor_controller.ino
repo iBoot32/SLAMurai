@@ -5,7 +5,8 @@
 
 // Robot params
 #define WHEEL_RADIUS_M 0.0297
-#define ROBOT_CENTER_TO_WHEEL_RADIUS 0.1325
+#define ROBOT_CENTER_TO_WHEEL_RADIUS 0.140   // centre to wheel, 140 mm (user, measured)
+#define INV_SQRT2 0.70710678f                // X-drive: wheels on the diagonals (45, 135, 225, 315 deg), axles radial
 #define STEPS_PER_REV 1600
 #define STEPS_PER_SEC_MAX 5000
 #define MOTOR_DIR_SIGN -1      // TMC2209 drivers spin every motor the opposite way to the old DRV8825: -1 flips all wheels (and their step counts)
@@ -139,10 +140,14 @@ void loop() {
     current_vy = move_towards(current_vy, target_vy, ACCEL_XY, DECEL_XY, dt_smooth);
     current_w  = move_towards(current_w,  target_w,  ACCEL_W,  DECEL_W,  dt_smooth);
 
-    float vFront = -(current_vy + ROBOT_CENTER_TO_WHEEL_RADIUS * current_w);
-    float vLeft  =  (current_vx - ROBOT_CENTER_TO_WHEEL_RADIUS * current_w);
-    float vBack  =  (current_vy - ROBOT_CENTER_TO_WHEEL_RADIUS * current_w);
-    float vRight = -(current_vx + ROBOT_CENTER_TO_WHEEL_RADIUS * current_w);
+    // X-drive. Motor to wheel (viewed from above, x forward, y left): Front = front right, Left = rear right,
+    // Back = rear left, Right = front left. A positive motor speed turns its wheel clockwise.
+    // Wheel at angle th drives along (-sin th, cos th): v_ccw = -sin(th) vx + cos(th) vy + R w. Motor speed = -v_ccw.
+    float rw = ROBOT_CENTER_TO_WHEEL_RADIUS * current_w;
+    float vFront = -(INV_SQRT2 * (current_vx + current_vy) + rw);
+    float vLeft  = -(INV_SQRT2 * (current_vx - current_vy) + rw);
+    float vBack  =   INV_SQRT2 * (current_vx + current_vy) - rw;
+    float vRight =   INV_SQRT2 * (current_vx - current_vy) - rw;
    
     stepperFront.setLinearVelocity(vFront);
     stepperLeft.setLinearVelocity(vLeft);
@@ -172,8 +177,9 @@ void loop() {
     float sBack = (float)dBack / STEPS_PER_M;
     float sRight = (float)dRight / STEPS_PER_M;
 
-    float dx_b = ( sLeft - sRight ) * 0.5f;
-    float dy_b = (-sFront + sBack ) * 0.5f;
+    // inverse of the X-drive mix above
+    float dx_b = INV_SQRT2 * 0.5f * (-sFront - sLeft + sBack + sRight);
+    float dy_b = INV_SQRT2 * 0.5f * (-sFront + sLeft + sBack - sRight);
     float dyaw = -(sFront + sLeft + sBack + sRight) * (1.0f / (4.0f * ROBOT_CENTER_TO_WHEEL_RADIUS));
 
     float cy = cos(pose_yaw);

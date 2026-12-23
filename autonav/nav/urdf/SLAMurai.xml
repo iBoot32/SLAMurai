@@ -35,7 +35,7 @@
   <joint name="base_link_joint" type="fixed">
     <parent link="base_footprint"/>
     <child link="base_link"/>
-    <origin xyz="0 0 0.07" rpy="0 0 0"/>
+    <origin xyz="0 0 0.063" rpy="0 0 0"/>
   </joint>
 
   <!-- RPLidar A1M8 -->
@@ -54,26 +54,7 @@
   <joint name="lidar_joint" type="fixed">
     <parent link="base_link"/>
     <child link="lidar_link"/>
-    <origin xyz="0.0 0 0.05" rpy="0.0 0 3.14159"/>
-  </joint>
-
-  <!-- For RealSense D455 Camera -->
-  <link name="camera_depth_optical_frame">
-    <visual>
-      <geometry>
-        <box size="0.02 0.02 0.02"/>
-      </geometry>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
-      <material name="grey">
-        <color rgba="0.5 0.5 0.5 1"/>
-      </material>
-    </visual>
-  </link>
-
-  <joint name="camera_depth_optical_frame_joint" type="fixed">
-    <parent link="base_link"/>
-    <child link="camera_depth_optical_frame"/>
-    <origin xyz="0.12 0 0.04" rpy="1.57 0 1.57"/> <!-- Realsense is upside down on robot -->
+    <origin xyz="0.0 0 0.1497" rpy="0.0 0 0.0"/>
   </joint>
 
 </robot>

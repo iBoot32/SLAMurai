@@ -35,10 +35,12 @@ class CmdVelSerialOdom(Node):
         self.vy = 0.0
         self.vw = 0.0
 
+        self.last_cmd = None   # time of the last command; None = already stopped
         self.create_timer(1.0 / hz, self.publish_odom)
 
     # Writes data via USB serial to be received by Arduino
     def cmd_vel_callback(self, msg: Twist):
+        self.last_cmd = time.time()
         cmd = f"{msg.linear.x},{msg.linear.y},{msg.angular.z}\n"
         try:
             self.ser.write(cmd.encode())
@@ -46,6 +48,11 @@ class CmdVelSerialOdom(Node):
             pass   # a stuck write must not freeze the odometry timer
 
     def publish_odom(self):
+        # watchdog: no command for 0.5 s (controller crashed or stopped publishing) -> send zero velocity once
+        if self.last_cmd is not None and time.time() - self.last_cmd > 0.5:
+            self.last_cmd = None
+            try: self.ser.write(b"0,0,0\n")
+            except serial.SerialTimeoutException: pass
         # Read any available odom serial line from Arduino
         try:
             line = self.ser.readline().decode().strip()
@@ -100,14 +107,7 @@ class CmdVelSerialOdom(Node):
         msg.twist.twist.angular.z = self.vw
         
         # Basic twist covariance 
-        msg.twist.covariance = [
-            1e-4, 0.0,  0.0,  0.0,  0.0,  0.0,
-            0.0,  1e-4, 0.0,  0.0,  0.0,  0.0,
-            0.0,  0.0,  1e-4, 0.0,  0.0,  0.0,
-            0.0,  0.0,  0.0,  1e-4, 0.0,  0.0,
-            0.0,  0.0,  0.0,  0.0,  1e-4, 0.0,
-            0.0,  0.0,  0.0,  0.0,  0.0,  1e-4
-        ]
+        msg.twist.covariance = [0.00046, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.00026, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0019]  # vx, vy, vyaw measured, rest unfused
 
         self.publisher.publish(msg)
 

@@ -15,12 +15,12 @@
           <FollowPath path="${path}"/>
         </Sequence>
 
-        <ClearEntireCostmap service_name="/local_costmap/clear_entirely_local_costmap"/>
+        <ClearEntireCostmap service_name="/global_costmap/clear_entirely_global_costmap"/>
 
       </RecoveryNode>
 
       <Sequence name="ClearBackupReplan">
-        <ClearEntireCostmap service_name="/local_costmap/clear_entirely_local_costmap"/>
+        <ClearEntireCostmap service_name="/global_costmap/clear_entirely_global_costmap"/>
         <ClearEntireCostmap service_name="/global_costmap/clear_entirely_global_costmap"/>
         <BackUp backup_dist="0.15" backup_speed="0.05"/>
       </Sequence>

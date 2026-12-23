@@ -1,7 +1,7 @@
 import os
 from launch import LaunchDescription
 import launch_ros.actions
-from launch.actions import DeclareLaunchArgument, OpaqueFunction, IncludeLaunchDescription
+from launch.actions import ExecuteProcess, DeclareLaunchArgument, OpaqueFunction, IncludeLaunchDescription
 from launch.substitutions import LaunchConfiguration
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from ament_index_python.packages import get_package_share_directory
@@ -105,6 +105,13 @@ def launch_setup(context, *args, **kwargs):
         )
     ]
 
+def find_lidar_port():
+    # the RPLidar's CP2102 adapter: its ttyUSB number shifts after a USB reset
+    d = '/sys/bus/usb-serial/drivers/cp210x'
+    ttys = sorted(x for x in os.listdir(d) if x.startswith('ttyUSB')) if os.path.isdir(d) else []
+    return '/dev/' + ttys[0] if ttys else '/dev/ttyUSB0'
+
+
 def generate_launch_description():
     slamurai_nav_share_dir = get_package_share_directory('slamurai_nav')
     ekf_config_path = os.path.join(slamurai_nav_share_dir, 'config', 'ekf.yaml')
@@ -149,6 +156,7 @@ def generate_launch_description():
         ),
         launch_arguments={
             'frame_id': 'lidar_link',
+            'serial_port': find_lidar_port(),
             'angle_min': '-3.14',
             'angle_max': '3.14',
             'angle_compensate': 'true',
@@ -206,7 +214,8 @@ def generate_launch_description():
             DeclareLaunchArgument('log_level', default_value='info', description='Logging level'),
             DeclareLaunchArgument('safety', default_value='false',
                                   description='true: run the safety gate; main.py then takes /cmd_vel_safe and the PC restarts Nav2'),
-            OpaqueFunction(function=launch_setup),
+            # RealSense camera off: not connected, it only polled USB and warned. Re-enable with this line.
+            # OpaqueFunction(function=launch_setup),
             OpaqueFunction(function=safety_setup),
 
             # Robot State Publisher for TFs from URDF
@@ -229,6 +238,22 @@ def generate_launch_description():
                 arguments=['--ros-args', '--log-level', 'debug'],
             ),
 
+            # rf2o: LiDAR odometry (body velocity vx, vy, vyaw from consecutive scans). Fused by the EKF as /odom_rf2o.
+            launch_ros.actions.Node(
+                package='rf2o_laser_odometry',
+                node_executable='rf2o_laser_odometry_node',
+                node_name='rf2o_laser_odometry',
+                output='screen',
+                parameters=[{
+                    'laser_scan_topic': '/scan',
+                    'odom_topic': '/odom_rf2o',
+                    'publish_tf': False,
+                    'base_frame_id': 'base_footprint',
+                    'odom_frame_id': 'odom',
+                    'freq': 20.0}],
+                arguments=['__log_level:=warn'],  # Dashing syntax, hides the per-scan "execution time" INFO lines
+            ),
+
             #  launch_ros.actions.Node(
             #      package="slam_toolbox",
             #      node_executable="async_slam_toolbox_node",
@@ -236,6 +261,13 @@ def generate_launch_description():
             #      output="screen",
             #      parameters=[toolbox_params_path],
             #  ),
+
+            # Global localizer: first in the list. Waits for /map and /scan, then sets AMCL's initial pose from the scan (robot must be at rest). Exits when done.
+            ExecuteProcess(cmd=["nice", "-n", "19", "python3", os.path.expanduser("~/ros2-ws/localizer/global_localize.py"), '180'], output='screen'),
+
+            # Lost-localization monitor (log only: logs fit, publishes /localization_lost, never searches or moves the robot).
+            # Drop --log-only to let it relocalize at rest after a sustained bad fit.
+            ExecuteProcess(cmd=['python3', os.path.expanduser('~/ros2-ws/localizer/lost_monitor.py'), '--log-only'], output='screen'),
 
             rplidar_launch,
             rosbridge_node,
