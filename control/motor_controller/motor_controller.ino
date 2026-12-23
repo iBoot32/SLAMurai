@@ -5,7 +5,7 @@
 
 // Robot params
 #define WHEEL_RADIUS_M 0.0297
-#define ROBOT_CENTER_TO_WHEEL_RADIUS 0.140   // centre to wheel, 140 mm (user, measured)
+#define ROBOT_CENTER_TO_WHEEL_RADIUS 0.133   // v17 CAD wheel-centre plane; trim after a 5-turn spin test
 #define INV_SQRT2 0.70710678f                // X-drive: wheels on the diagonals (45, 135, 225, 315 deg), axles radial
 #define STEPS_PER_REV 1600
 #define STEPS_PER_SEC_MAX 5000

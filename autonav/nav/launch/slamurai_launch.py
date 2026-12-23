@@ -235,7 +235,6 @@ def generate_launch_description():
                 node_name='ekf_filter_node',
                 output='screen',
                 parameters=[ekf_config_path],
-                arguments=['--ros-args', '--log-level', 'debug'],
             ),
 
             # rf2o: LiDAR odometry (body velocity vx, vy, vyaw from consecutive scans). Fused by the EKF as /odom_rf2o.
